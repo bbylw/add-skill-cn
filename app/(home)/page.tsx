@@ -293,7 +293,6 @@ export default function HomePage() {
             </a>{' '}
             翻译整理，MIT 许可。
           </p>
-          <p>本站由 Next.js 与 Fumadocs 构建。</p>
         </div>
       </footer>
     </main>
