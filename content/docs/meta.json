@@ -1,0 +1,12 @@
+{
+  "title": "文档",
+  "pages": [
+    "index",
+    "getting-started",
+    "commands",
+    "agents",
+    "creating-skills",
+    "troubleshooting",
+    "api"
+  ]
+}

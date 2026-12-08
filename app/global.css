@@ -1,0 +1,48 @@
+@import 'tailwindcss';
+@import 'fumadocs-ui/css/neutral.css';
+@import 'fumadocs-ui/css/preset.css';
+
+@theme inline {
+  --font-sans:
+    var(--font-inter), ui-sans-serif, system-ui, -apple-system, 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+  --font-mono:
+    var(--font-mono-code), ui-monospace, SFMono-Regular, 'JetBrains Mono', Menlo, monospace;
+
+  --color-brand-cyan: #00e5ff;
+  --color-brand-amber: #ffb000;
+}
+
+html {
+  scrollbar-gutter: stable;
+}
+
+html > body[data-scroll-locked] {
+  margin-right: 0px !important;
+  --removed-body-scroll-bar-size: 0px !important;
+}
+
+/* 落地页背景网格 */
+.bg-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-size: 56px 56px;
+  background-image:
+    linear-gradient(to right, rgb(148 163 184 / 0.09) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(148 163 184 / 0.09) 1px, transparent 1px);
+  mask-image: radial-gradient(circle at 50% 0%, black 20%, transparent 75%);
+  -webkit-mask-image: radial-gradient(circle at 50% 0%, black 20%, transparent 75%);
+}
+
+.hero-glow {
+  position: absolute;
+  top: -18rem;
+  left: 50%;
+  width: 46rem;
+  height: 46rem;
+  transform: translateX(-50%);
+  pointer-events: none;
+  background: radial-gradient(circle, rgb(0 229 255 / 0.16) 0%, transparent 65%);
+  filter: blur(8px);
+}

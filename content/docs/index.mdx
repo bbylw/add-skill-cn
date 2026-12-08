@@ -1,0 +1,43 @@
+---
+title: 介绍
+description: Skills 是开放智能体技能生态的命令行工具，一条命令即可为编码智能体安装、更新和管理技能。
+---
+
+`skills` 是 [Vercel Labs](https://vercel.com/labs) 出品的 CLI，用于安装和管理 **Agent Skills**（智能体技能）。
+
+Agent Skills 是可复用的指令集：它们教会编码智能体如何完成某类任务——从代码审查到使用某个库。技能以 `SKILL.md` 文件定义，带有包含 `name` 和 `description` 的 YAML frontmatter，并遵循共享的 [Agent Skills 规范](https://agentskills.io)。可以在 [skills.sh](https://skills.sh) 发现社区技能。
+
+```bash
+# 需要 Node.js 22.20 或更高版本
+npx skills add vercel-labs/agent-skills
+```
+
+支持 **OpenCode**、**Claude Code**、**Codex**、**Cursor** 以及[另外 75 款](/docs/agents)智能体。
+
+## 为什么需要它
+
+- **一个来源，多个智能体**：技能只存一份，通过符号链接分发到各智能体的技能目录。
+- **可复现**：项目安装记录在 `skills-lock.json`，包含来源 commit 与内容哈希，换机器或进 CI 都能原样恢复。
+- **可更新**：`skills check` 发现上游变化，`skills update` 升级，并在安装前经过 skills.sh 安全审计。
+- **可组合**：npm 包可以附带技能，`skills sync` 让技能随依赖一起升级。
+
+## 版本与兼容性
+
+| 项目 | 要求 |
+| --- | --- |
+| Node.js | 22.20 或更高版本 |
+| 安装方式 | `npx skills`（也可全局安装 `skills`） |
+| 许可证 | MIT |
+
+## 接下来读什么
+
+| 页面 | 内容 |
+| --- | --- |
+| [快速开始](/docs/getting-started) | 安装第一个技能，了解常用命令 |
+| [安装技能](/docs/commands/add) | 来源格式、私有仓库、全部选项 |
+| [使用与管理](/docs/commands/manage) | `use`、`list`、`find`、`check`、`update`、`remove` |
+| [项目工作流](/docs/commands/project) | `sync`、`install`、锁文件与配置 |
+| [支持的智能体](/docs/agents) | 80 款智能体的目录与兼容性 |
+| [创建技能](/docs/creating-skills) | frontmatter、目录约定、插件清单 |
+| [故障排查与配置](/docs/troubleshooting) | 常见问题、环境变量、遥测 |
+| [编程接口](/docs/api) | 在工具中调用 `skills` 作为库 |

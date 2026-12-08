@@ -1,0 +1,81 @@
+---
+title: 快速开始
+description: 安装第一个技能，并把 skills 接入日常开发流程。
+---
+
+## 环境要求
+
+需要 **Node.js 22.20 或更高版本**。在项目根目录运行命令。
+
+## 安装技能
+
+```bash
+npx skills add vercel-labs/agent-skills
+```
+
+CLI 会列出仓库中的技能与检测到的智能体，由你选择要安装的技能和目标智能体。技能默认安装到**当前项目**；加 `-g` 则安装到用户目录，在所有项目中可用。
+
+```bash
+# 只装一个技能到一个智能体
+npx skills add vercel-labs/agent-skills --skill web-design-guidelines -a claude-code
+
+# 交互式浏览技能
+npx skills find
+```
+
+来源格式、私有仓库与全部选项见[安装技能](/docs/commands/add)。
+
+## 常用命令
+
+| 命令 | 说明 |
+| --- | --- |
+| `npx skills find [query]` | 搜索技能 |
+| `npx skills install` | 按锁文件恢复技能 |
+| `npx skills sync` | 从 npm 包同步技能 |
+| `npx skills list` | 列出已安装技能 |
+| `npx skills use <source>@<skill>` | 不安装，直接使用某个技能 |
+| `npx skills check` | 检查可用更新 |
+| `npx skills update [skills...]` | 更新已安装技能 |
+| `npx skills remove [skills...]` | 移除已安装技能 |
+| `npx skills init [name]` | 生成技能模板 |
+
+完整参数见 [CLI 参考](/docs/commands/add)，或运行 `npx skills --help`。
+
+## 不安装也能用
+
+为某个技能生成提示词，或直接带着它启动受支持的智能体：
+
+```bash
+npx skills use vercel-labs/agent-skills@web-design-guidelines --agent claude-code
+```
+
+省略 `--agent` 时只把生成的提示词打印到标准输出。详见 [`skills use`](/docs/commands/manage#skills-use)。
+
+## 从 npm 包同步技能
+
+一些 npm 包会把给智能体的指令和代码一起发布。`sync` 把它们链接进项目，技能随依赖一起更新，同时也会安装 `package.json` 中声明的技能包：
+
+```bash
+npm install -D skills agent-browser
+npx skills sync -y
+```
+
+选项、`skills` 字段与规则见 [`skills sync`](/docs/commands/project#skills-sync)。
+
+## 恢复项目技能
+
+项目级安装会记录在 `skills-lock.json` 中。把它提交到仓库，然后在另一台机器或 CI 中恢复：
+
+```bash
+npx skills install
+```
+
+## 遥测
+
+CLI 会收集匿名使用数据。设置 `DISABLE_TELEMETRY=1` 或 `DO_NOT_TRACK=1` 可同时关闭遥测与安全审计请求。详见[遥测说明](/docs/troubleshooting#遥测)。
+
+## 相关链接
+
+- [技能目录 skills.sh](https://skills.sh)
+- [Agent Skills 规范](https://agentskills.io)
+- [Vercel Agent Skills 仓库](https://github.com/vercel-labs/agent-skills)

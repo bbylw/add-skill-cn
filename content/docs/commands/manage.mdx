@@ -1,0 +1,160 @@
+---
+title: 使用与管理
+description: use、list、find、check、update、init 与 remove 的用法。
+---
+
+## `skills use` [#skills-use]
+
+为单个技能生成提示词，或交互式启动受支持的智能体：
+
+```bash
+npx skills use vercel-labs/agent-skills@web-design-guidelines | claude
+npx skills use vercel-labs/agent-skills --skill web-design-guidelines --agent claude-code
+```
+
+`skills use` 与 `skills add` 用同样的方式解析来源，把选中的技能文件写入临时目录。除非传入 `--agent`，否则只把生成的提示词打印到标准输出；传入 `--agent` 时会带着提示词交互式启动一个受支持的智能体。
+
+在此之前，若来源是公开 GitHub 仓库且 [skills.sh](https://skills.sh) 的安全审计标记了它，会在标准错误中报告问题详情与复查链接，与 `skills add`、`skills update` 的行为一致。在交互式终端中使用 `--agent` 时，`skills use` 会先询问再启动智能体。传入 `--bypass-audit`（或设置 `DO_NOT_TRACK=1` / `DISABLE_TELEMETRY=1`）可跳过安全审计。
+
+## `skills list`
+
+列出所有已安装技能，类似 `npm ls`。
+
+```bash
+# 列出项目级技能
+npx skills list
+
+# 只看全局技能
+npx skills ls -g
+
+# 按智能体过滤
+npx skills ls -a claude-code -a cursor
+```
+
+项目技能会与 `skills-lock.json` 比对：文件不再匹配锁中内容哈希的技能标记为 `modified`；没有锁条目的标记为 `untracked`；有锁条目但磁盘上不存在的列在 `Missing` 下。使用 `--json` 时，每个技能的 `status` 为 `tracked`、`modified`、`untracked` 或 `missing` 之一。
+
+## `skills find`
+
+交互式或按关键词搜索技能。
+
+```bash
+# 交互式搜索（fzf 风格）
+npx skills find
+
+# 按关键词搜索
+npx skills find typescript
+
+# 在某个组织或用户的全部仓库中搜索
+npx skills find react --owner vercel
+```
+
+## `skills check`
+
+检查已安装技能是否有可用更新，过程中不会重新安装：
+
+```bash
+npx skills check
+```
+
+当项目级技能来自 GitHub.com 且两端 commit 都已知时，会打印安装版本与上游版本之间的仓库 diff 链接；这适用于 HTTPS 来源。
+
+它也会报告已安装文件与 `skills-lock.json` 中内容哈希不一致的项目技能（`has local changes`）。只要有技能可更新或存在本地改动，命令就以退出码 1 结束，因此可以用作 CI 门禁。
+
+## `skills update`
+
+```bash
+# 更新全部技能（交互式选择范围）
+npx skills update
+
+# 按名称更新单个技能
+npx skills update my-skill
+
+# 更新多个指定技能
+npx skills update frontend-design web-design-guidelines
+
+# 只更新全局或项目技能
+npx skills update -g
+npx skills update -p
+
+# 非交互（自动判断范围：在项目内则更新项目，否则全局）
+npx skills update -y
+
+# 同时安装已跟踪 Git 来源中新发现的技能
+npx skills update -p -y --discover
+```
+
+| 选项 | 说明 |
+| --- | --- |
+| `-g, --global` | 只更新全局技能 |
+| `-p, --project` | 只更新项目技能 |
+| `-y, --yes` | 跳过范围询问（自动判断：在项目目录内为项目，否则全局） |
+| `--source` | 只检查或更新该锁来源的技能（`owner/repo` 或 URL） |
+| `--prune` | 移除上游已删除、且经验证未改动的项目技能 |
+| `--discover` | 从已跟踪的 Git 来源安装新技能 |
+| `--bypass-audit` | 跳过 skills.sh 安全审计 |
+| `[skills...]` | 按名称更新指定技能，而非全部 |
+
+`--discover` 使用与 `add` 相同的搜索方式，在已跟踪 Git 来源的既有 ref 上查找新技能。它会跳过内部技能、名称有歧义以及已存在的安装路径，目标选择方式与 `update` 一致。指定技能名时，只扫描它们对应的来源。well-known 来源继续显示原有的安装建议；直链下载不会被扫描。`skills check` 依旧只读。
+
+来自直链下载的技能，在内容哈希与锁不一致或目录缺失时会重新下载安装。
+
+重新安装之前，`skills update` 会把来自公开 GitHub 仓库的每个更新交给 [skills.sh](https://skills.sh) 的安全审计。当审计给出中风险及以上、Socket 告警或 warn/fail 状态时，会展示问题详情与复查链接，并在安装该技能前询问。使用 `-y` 或处于非终端环境时，它会直接安装更新并显示警告。传入 `--bypass-audit`（或设置 `DO_NOT_TRACK=1` / `DISABLE_TELEMETRY=1`）可跳过审计。
+
+运行 `npx skills update -p -y --prune` 可以移除上游已删除、且经过验证未改动的项目技能。该选项仅在原始 Git commit 可用、且每一份已安装副本都与原始文件完全一致时才删除；被修改或无法验证的技能会被保留并说明原因。全局技能不会被移除，因为全局锁无法提供可比较的已安装内容哈希。`skills check` 依旧只读。
+
+## `skills init`
+
+```bash
+# 在当前目录创建 SKILL.md
+npx skills init
+
+# 在子目录中创建新技能
+npx skills init my-skill
+```
+
+## `skills remove`
+
+从智能体中移除已安装技能。
+
+```bash
+# 交互式移除（从已安装技能中选择）
+npx skills remove
+
+# 按锁来源移除全部技能
+npx skills remove owner/repo
+
+# 按名称移除指定技能
+npx skills remove web-design-guidelines
+
+# 移除多个技能
+npx skills remove frontend-design web-design-guidelines
+
+# 从全局范围移除
+npx skills remove --global web-design-guidelines
+
+# 只从指定智能体移除
+npx skills remove --agent claude-code cursor my-skill
+
+# 不确认，移除所有锁中记录的技能
+npx skills remove --all
+
+# 移除某个智能体的所有技能
+npx skills remove --skill '*' -a cursor
+
+# 从所有智能体移除指定技能
+npx skills remove my-skill --agent '*'
+
+# 使用 rm 别名
+npx skills rm my-skill
+```
+
+| 选项 | 说明 |
+| --- | --- |
+| `-g, --global` | 从全局范围（`~/`）移除，而非项目 |
+| `-a, --agent` | 只从指定智能体移除（`'*'` 表示全部） |
+| `-s, --skill` | 指定要移除的技能（`'*'` 表示全部） |
+| `-y, --yes` | 跳过确认提示 |
+| `--all` | 等同于 `--skill '*' --agent '*' -y` |
+| `-q, --quiet` | 隐藏信息性输出 |
+
+`--all`（以及 `--skill '*'`）只会移除锁文件记录的技能（项目使用 `skills-lock.json`，全局使用全局锁）。锁未跟踪的技能目录——比如你手写的技能——会被列为 skipped，绝不会被删除。要移除这类技能，请按名称指定：`npx skills remove my-skill`。

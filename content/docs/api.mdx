@@ -1,0 +1,207 @@
+---
+title: 编程接口
+description: 在自己的工具中通过 import 调用 skills，而无需派生 CLI 进程。
+---
+
+`skills` 可以作为库使用，让其他工具（框架 CLI、编辑器、脚手架）安装和管理技能，而不必派生 CLI 进程或与终端共享输出。
+
+```bash
+npm install skills
+```
+
+```ts
+import { detectAgents, installSkills, resolveSource } from 'skills';
+
+const { agents } = await detectAgents({ cwd });
+
+// 预览来源，询问用户后再安装，避免重复拉取
+const source = await resolveSource('vercel-labs/agent-skills', { cwd });
+try {
+  console.log(source.skills.map((skill) => skill.name));
+  const result = await installSkills(source, {
+    cwd,
+    skills: ['nuxthub'],
+    agents: ['claude-code', 'cursor'],
+  });
+  for (const failure of result.failed) console.warn(failure.message);
+} finally {
+  await source.dispose();
+}
+```
+
+该包**仅支持 ESM**，并要求 Node.js 22.20 或更高版本。
+
+## 函数
+
+| 函数 | 说明 |
+| --- | --- |
+| `getSupportedAgents()` | 所有支持的智能体（含 `universal`）：id、名称、技能目录 |
+| `detectAgents(options?)` | 本机或 `cwd` 中已安装的智能体，受 `config.agents` 限制 |
+| `loadConfig(options?)` | 显式加载本地/全局 YAML 配置与环境变量覆盖 |
+| `resolveSource(source, opts?)` | 拉取来源并列出技能，不安装；返回 `SkillSource` |
+| `installSkills(source, opts?)` | 从来源字符串或 `SkillSource` 安装技能 |
+| `listSkills(options?)` | 项目与全局技能，含 `status`、`targets`、`lock` 与 `metadata` |
+| `removeSkills(names, options?)` | 按名称移除技能（或按锁来源；`*` 表示全部锁中技能） |
+| `searchSkills(query, options?)` | 与 `skills find` 一样搜索 skills.sh，结果含 `source`、`match`、`installs` |
+| `version` | 已安装包的版本 |
+
+来源写法与 `skills add` 相同：GitHub 简写（`owner/repo`、`owner/repo@skill`）、git 与 HTTPS URL、well-known 端点，以及相对于 `cwd` 解析的本地路径。
+
+传入 `ref`（分支、tag 或完整 commit SHA）可以固定 Git 来源，而不必在字符串后追加 `#ref`。对于克隆的 Git 来源，`source.commit` 是检出的 commit，因此无需运行 git 即可验证固定点。未指定 `ref` 的 GitHub 仓库可能走更快的快照路径而没有 commit；需要 commit 时请显式传入 `ref`。
+
+每个 `SkillInfo` 的 `path` 都相对于来源根目录。多个目录声明同名技能时，最先找到的生效（与 `skills add` 一致），其余列在 `duplicates` 中。符号链接目录不会被发现，因此不会计为重复。
+
+`SkillSource` 持有一个临时克隆或下载内容，用完后请调用 `dispose()`。`installSkills` 不会释放传入的来源，因此一次拉取可以服务多次安装。传入字符串时，`installSkills` 会自行拉取并清理。
+
+### 安装到普通目录
+
+`universal` 是中立目标：`<cwd>/.agents/skills/<name>`（或对应的全局位置），所有通用智能体都会读取它。配合 `mode: 'copy'`，可以把技能复制到一个不含任何智能体专属链接的目录：
+
+```ts
+await installSkills(source, {
+  cwd: stagingDir,
+  skills: ['nuxthub'],
+  agents: ['universal'],
+  mode: 'copy',
+  lockfile: false,
+  telemetry: false,
+  duplicates: 'error', // 拒绝被多个目录声明的名称
+  symlinks: 'reject', // 拒绝包含符号链接的技能
+});
+```
+
+### 以其他名称安装
+
+`rename` 按来源使用的名称建映射，把技能安装为新名称。新名称用于目录、锁条目和 `SKILL.md` 的 `name`；锁会记住原始名称，因此 `skills update` 与恢复都会保留新名称，`listSkills` 以 `renamedFrom` 报告它。不在映射中的技能按原样安装：
+
+```ts
+await installSkills('shadcn/ui', { skills: ['shadcn'], rename: { shadcn: 'shadcn-ui' } });
+
+await installSkills(source, {
+  rename: { 'frontend-design': 'acme-frontend', 'skill-creator': 'acme-skill-creator' },
+});
+```
+
+以下情况会在写入任何内容前抛错：映射键没有匹配到任何待安装技能（`SKILLS_NO_MATCHING_SKILLS`）或匹配到多个（`SKILLS_AMBIGUOUS_SKILL_SELECTOR`）；新名称不是安全的目录名（仅允许小写字母、数字、`.`、`_` 和 `-`）；两个技能最终同名（`SKILLS_INVALID_OPTION_VALUE`）。
+
+## 行为
+
+- **没有终端副作用。** API 调用从不提示、打印、显示加载动画或退出进程。进度通过 `onProgress` 报告，非致命问题（跳过非法的 `SKILL.md`、跳过不安全的符号链接）通过 `onWarning` 报告；未提供处理器时会被丢弃。
+- **两类失败。** 当无法进行任何尝试时（非法来源、未知的智能体或技能名、无法读取的锁文件），调用会抛出诊断错误。当个别技能或智能体失败时，调用仍会完成，并把它们列入 `result.failed`。
+- **默认值与 `skills add -y` 一致。** 未指定 `agents` 时，技能会安装到 `add -y` 会选择的智能体（你运行命令时所在的智能体，否则是检测到的智能体）。未指定 `mode` 时，若目标目录不同则从一份共享副本创建符号链接，否则复制。
+- **锁文件。** 除非 `lockfile: false`，安装与移除都会更新 `skills-lock.json`（项目）或全局锁，因此 `skills update` 与 `skills install` 可以继续工作。`listSkills()` 以 `lockFiles.project` 与 `lockFiles.global` 返回两者的绝对路径，即使文件不存在或其范围未纳入列表。
+- **严格安装。** `duplicates: 'error'` 会拒绝名称被多个目录声明的选中技能；`symlinks: 'reject'` 会拒绝包含符号链接的选中技能。两者都会在写入前抛错。请求的名称匹配多个不同技能时（例如 `foo-bar` 同时匹配 `Foo Bar` 与 `foo_bar`）总会抛出 `SKILLS_AMBIGUOUS_SKILL_SELECTOR`。
+- **取消。** `signal` 会在步骤之间检查（正在运行的克隆不会被打断）；被中止的调用以 `signal.reason` 拒绝，通常是 `AbortError`。
+
+## 配置
+
+所有函数都接受 `config`，即一个共享设置的 `SkillsConfig` 对象。调用参数优先于 `config`，`config` 优先于默认值。
+
+```ts
+import { installSkills, loadConfig, type SkillsConfig } from 'skills';
+
+const config: SkillsConfig = {
+  scope: 'project', // 'project' | 'global'
+  mode: 'auto', // 'auto' | 'symlink' | 'copy'
+  lockfile: true,
+  gitignore: 'auto', // 'auto' | 'always' | false（true 等同 'auto'）
+  audit: { enabled: true, exclude: ['acme-org/internal-skills'] }, // 或布尔值
+  fullDepth: false,
+  includeInternal: false,
+  duplicates: 'first', // 'first' | 'error'
+  symlinks: 'follow', // 'follow' | 'reject'
+  telemetry: true,
+  agents: {
+    include: ['claude-code', 'cursor'], // 只允许这些目标
+    exclude: [], // 永不作为目标
+    default: ['claude-code'], // 调用未指定目标时使用
+  },
+};
+
+// 操作性 API 不会隐式读取配置文件，需显式调用 loadConfig()
+const loaded = await loadConfig({ cwd, onWarning: (w) => console.warn(w.message) });
+await installSkills('vercel-labs/agent-skills', {
+  cwd,
+  config: { ...loaded.config, ...config },
+  mode: 'copy',
+});
+```
+
+`config.agents` 限定目标范围；调用可以收窄它，但永远不能扩大。安装调用会把配置不允许的具名智能体作为 `AGENT_NOT_ALLOWED` 失败报告，并安装到其余目标；若没有剩余允许的智能体则抛出 `NO_TARGET_AGENTS`。`detectAgents` 只返回允许的智能体，`removeSkills` 只操作允许的智能体（指定不允许的会抛出 `AGENT_NOT_ALLOWED`）。`listSkills` 会报告磁盘上的全部内容。
+
+`SkillsConfig` 与 `./skills.config.yaml`、`~/.config/skills/config.yaml` 的 YAML schema 一致。操作性库函数（`installSkills`、`detectAgents`、`resolveSource`、`listSkills`、`removeSkills`、`searchSkills`）从不隐式读取配置文件；请显式调用 `loadConfig()` 并按需组合返回的 `config`。
+
+## 遥测
+
+安装与移除调用会发送与 CLI 相同的匿名遥测（仅限公开仓库）。可以在单次调用或配置中用 `telemetry: false` 关闭；`DISABLE_TELEMETRY=1` 与 `DO_NOT_TRACK=1` 始终会关闭遥测。
+
+## 错误
+
+错误与警告是与 CLI 使用同一套目录的 [nostics](https://github.com/antfu/nostics) 诊断，以 `diagnostics` 导出。每个诊断都有固定的 `code`（`SKILLS_*`）、`message`，通常还有 `fix`。可用 `diagnostics.SKILLS_X.is(error)` 检查特定 code，或用 `diagnostics.is(error)` 检查是否属于该目录：
+
+```ts
+import { diagnostics, installSkills } from 'skills';
+
+try {
+  await installSkills(source, options);
+} catch (error) {
+  if (diagnostics.SKILLS_GIT_CLONE_TIMEOUT.is(error)) return retry();
+  if (
+    diagnostics.SKILLS_GIT_AUTH_FAILED.is(error) ||
+    diagnostics.SKILLS_GIT_SAML_SSO_BLOCKED.is(error)
+  ) {
+    return askForCredentials();
+  }
+  if (diagnostics.is(error)) console.error(error.code, error.message);
+  throw error;
+}
+```
+
+`isDiagnostic(error, ...codes)` 仍可用，但已废弃。
+
+`result.failed` 中的单项失败带有相同的 `code` 与 `message`。拉取失败是 git、下载或归档给出的原始诊断，而非包装后的错误。Git 主机对无权访问的私有仓库通常报告「未找到」，因此 `SKILLS_GIT_AUTH_FAILED` 也覆盖不存在的仓库；分支、tag 或 commit 缺失则是 `SKILLS_GIT_CLONE_FAILED`。
+
+API 调用方最常处理的 code：
+
+| Code | 含义 |
+| --- | --- |
+| `SKILLS_INVALID_OPTION_VALUE` | 选项或参数的类型/取值有误 |
+| `SKILLS_INVALID_AGENTS` | 智能体 id 不受支持（见 `getSupportedAgents()`） |
+| `SKILLS_LOCAL_PATH_NOT_FOUND` | 本地来源路径不存在 |
+| `SKILLS_GIT_CLONE_TIMEOUT` | 克隆超时，重试可能成功 |
+| `SKILLS_GIT_AUTH_FAILED`、`SKILLS_GIT_SAML_SSO_BLOCKED` | 访问被拒绝，或仓库不存在 |
+| `SKILLS_GIT_CLONE_FAILED` | 其他克隆失败（包括 ref 缺失） |
+| `SKILLS_SOURCE_FETCH_FAILED` | 拉取失败且没有更具体的 code |
+| `SKILLS_SEARCH_FAILED` | `searchSkills` 无法访问 skills.sh 或收到错误响应 |
+| `SKILLS_SOURCE_DISPOSED` | `SkillSource` 在 `dispose()` 之后被使用 |
+| `SKILLS_NO_VALID_SKILLS` | 来源中没有任何技能 |
+| `SKILLS_NO_MATCHING_SKILLS` | 请求的技能名不在来源中 |
+| `SKILLS_AMBIGUOUS_SKILL_SELECTOR` | 请求的名称匹配多个不同技能 |
+| `SKILLS_DUPLICATE_SKILL_NAME` | 使用 `duplicates: 'error'` 时，多个目录声明了选中的名称 |
+| `SKILLS_SKILL_CONTAINS_SYMLINKS` | 使用 `symlinks: 'reject'` 时，选中的技能含符号链接 |
+| `SKILLS_AGENT_NOT_ALLOWED` | `config.agents` 不允许该智能体 |
+| `SKILLS_NO_TARGET_AGENTS` | 没有剩余允许的智能体可供安装或移除 |
+| `SKILLS_GLOBAL_INSTALL_UNSUPPORTED` | 该智能体没有全局技能目录 |
+| `SKILLS_REMOVE_GLOBALLY_TRACKED` | 项目级移除会删除由全局锁跟踪的技能 |
+| `SKILLS_REMOVE_UNTRACKED_SKIPPED` | 警告：`*` 跳过了锁未跟踪的技能目录 |
+| `SKILLS_INVALID_LOCAL_LOCK` | `skills-lock.json` 无法读取，未写入任何内容 |
+| `SKILLS_INVALID_GLOBAL_LOCK` | 全局 `.skill-lock.json` 无法读取，未写入任何内容 |
+| `SKILLS_LOCK_WRITE_FAILED` | 技能已安装，但锁文件无法更新 |
+| `SKILLS_INSTALL_FAILED`、`SKILLS_REMOVE_FAILED` | 写入或移除某个技能失败 |
+
+code 永不重命名或复用。新 code 可能在小版本中加入，请以通用方式处理未知 code。
+
+`onWarning` 同样接收诊断：`SKILLS_SKILL_SKIPPED`（非法的 `SKILL.md` 未被发现）、`SKILLS_BROKEN_SYMLINK`、`SKILLS_SYMLINK_OUTSIDE_SKILL`、`SKILLS_SYMLINK_CYCLE`（技能内部不安全的符号链接未被复制）。其 `data.path` 是相关文件，可能位于临时克隆内。
+
+## 稳定性
+
+API 遵循 semver。完整接口记录在 `__snapshots__/tsnapi` 快照中，并在每次构建时由 [tsnapi](https://github.com/antfu/tsnapi) 校验，因此任何改动都会被显式审查。
+
+为保证在不破坏调用方的前提下演进，API 遵循以下规则：
+
+- 单一入口（`skills`）。所有导出都在 `src/index.ts` 中按名称列出，内部模块与类型从不导出。
+- 公共类型手写在 `src/api/types.ts` 中，从不别名到内部类型。
+- 必填输入按位置传入，其余全部放在一个 options 对象中；新增行为以新的可选选项出现。
+- 异步结果始终是对象而非裸数组，便于新增字段；返回的对象是冻结的。
+- 智能体 id 是运行时校验的普通字符串，新增智能体不会改变类型表面积。
+- 输入可以后续放宽（例如 `agents` 接受对象以支持 Eve 子智能体）；输出只新增字段或联合成员。

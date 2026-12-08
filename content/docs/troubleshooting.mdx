@@ -1,0 +1,43 @@
+---
+title: 故障排查与配置
+description: 常见问题、环境变量与遥测说明。
+---
+
+## 故障排查
+
+### 提示「No skills found」（未找到技能）
+
+确认仓库中存在合法的 `SKILL.md` 文件，且 frontmatter 同时包含 `name` 和 `description`。
+
+### 技能没有在智能体中加载
+
+- 确认技能安装到了正确路径，见[支持的智能体](/docs/agents)
+- 查阅对应智能体的文档，确认技能加载要求
+- 确认 `SKILL.md` 的 frontmatter 是合法 YAML
+
+### 权限错误
+
+确保你对目标目录有写入权限。
+
+## 环境变量
+
+| 变量 | 说明 |
+| --- | --- |
+| `INSTALL_INTERNAL_SKILLS` | 设为 `1` 或 `true` 时显示并安装标记为 `internal: true` 的技能 |
+| `SKILLS_CONFIG` | 只加载指定的 YAML 配置文件，跳过本地/全局发现 |
+| `SKILLS_NO_CONFIG` | 设为 `1` 或 `true` 时忽略本地与全局 YAML 配置文件 |
+| `DISABLE_TELEMETRY` | 设为任意值以关闭匿名使用遥测 |
+| `DO_NOT_TRACK` | 关闭遥测的另一种方式 |
+| `GITHUB_TOKEN` | 可选的显式令牌，用于需要认证的 GitHub API 请求 |
+| `GH_TOKEN` | 认证 GitHub API 请求的备用显式令牌 |
+
+```bash
+# 安装内部技能
+INSTALL_INTERNAL_SKILLS=1 npx skills add vercel-labs/agent-skills --list
+```
+
+## 遥测
+
+CLI 会收集匿名使用数据以改进工具，不收集个人信息。
+
+只有 GitHub 确认仓库为公开时，才会发送仓库与技能标识。其他远程来源类型由于无法通过 GitHub 判断可见性，安装遥测中可能包含来源与技能标识。安全审计请求仅限确认为公开的 GitHub 仓库。设置 `DISABLE_TELEMETRY=1` 或 `DO_NOT_TRACK=1` 可完全关闭两者。

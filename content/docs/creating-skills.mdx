@@ -1,0 +1,142 @@
+---
+title: 创建技能
+description: SKILL.md 的结构、可选字段，以及 CLI 发现技能的规则。
+---
+
+用 `npx skills init my-skill` 生成模板，然后编辑其中的 `SKILL.md`。
+
+技能是包含 `SKILL.md` 的目录，文件带有 YAML frontmatter：
+
+```markdown
+---
+name: my-skill
+description: 该技能做什么，以及何时使用
+---
+
+# My Skill
+
+技能被激活时，智能体需要遵循的指令。
+
+## 何时使用
+
+描述应使用该技能的场景。
+
+## 步骤
+
+1. 首先，执行这个操作
+2. 然后，执行那个操作
+```
+
+## 必填字段
+
+- `name`：唯一标识符（小写，允许连字符）
+- `description`：简要说明技能的作用
+
+## 可选字段
+
+- `metadata.internal`：设为 `true` 时把技能从常规发现中隐藏。只有设置了 `INSTALL_INTERNAL_SKILLS=1` 时，内部技能才可见、可安装，适合开发中的技能或仅供内部工具使用的技能。字符串 `"true"` 和 `"1"` 同样有效，用于必须保持字符串值的元数据。
+
+```markdown
+---
+name: my-internal-skill
+description: 默认不展示的内部技能
+metadata:
+  internal: true
+---
+```
+
+## 技能发现
+
+CLI 会在仓库中的下列位置搜索技能。每个技能容器目录最多向下遍历三层，覆盖扁平布局（`skills/<name>/SKILL.md`）以及带一到两层分类的目录编排（`skills/<category>/<name>/SKILL.md` 或 `skills/<category>/<category>/<name>/SKILL.md`）。在较浅层级发现的 `SKILL.md` 会遮蔽其下嵌套的同名内容。使用 `--full-depth` 还可以发现这些容器目录之外的 `SKILL.md`（例如 `examples/` 或 `tests/` 下的）。
+
+- 根目录（若其中包含 `SKILL.md`）
+- `skills/`
+- `skills/.curated/`
+- `skills/.experimental/`
+- `skills/.system/`
+- `.aider-desk/skills/`
+- `.agents/skills/`
+- `data/skills/`
+- `.autohand/skills/`
+- `.augment/skills/`
+- `.bob/skills/`
+- `.claude/skills/`
+- `.codeartsdoer/skills/`
+- `.codebuddy/skills/`
+- `.codemaker/skills/`
+- `.codestudio/skills/`
+- `.commandcode/skills/`
+- `.continue/skills/`
+- `.cortex/skills/`
+- `.crush/skills/`
+- `.devin/skills/`
+- `agent/skills/`
+- `.forge/skills/`
+- `.goose/skills/`
+- `.grok/skills/`
+- `.hermes/skills/`
+- `.inferencesh/skills/`
+- `.jazz/skills/`
+- `.junie/skills/`
+- `.iflow/skills/`
+- `.kimchi/skills/`
+- `.kiro/skills/`
+- `.kode/skills/`
+- `.lingma/skills/`
+- `.mcpjam/skills/`
+- `.minimax/skills/`
+- `.vibe/skills/`
+- `.moxby/skills/`
+- `.mux/skills/`
+- `.openhands/skills/`
+- `.ona/skills/`
+- `.posit/assistant/skills/`
+- `.qoder/skills/`
+- `.qwen/skills/`
+- `.reasonix/skills/`
+- `.rovodev/skills/`
+- `.roo/skills/`
+- `.tabnine/agent/skills/`
+- `.terramind/skills/`
+- `.tinycloud/skills/`
+- `.trae/skills/`
+- `.windsurf/skills/`
+- `.zcode/skills/`
+- `.zencoder/skills/`
+- `.neovate/skills/`
+- `.pochi/skills/`
+- `.adal/skills/`
+
+### 插件清单发现
+
+若存在 `.claude-plugin/marketplace.json` 或 `.claude-plugin/plugin.json`，其中声明的技能也会被发现：
+
+```json
+{
+  "metadata": { "pluginRoot": "./plugins" },
+  "plugins": [
+    {
+      "name": "my-plugin",
+      "source": "my-plugin",
+      "skills": ["./skills/review", "./skills/test"]
+    }
+  ]
+}
+```
+
+这样即可兼容 [Claude Code 插件市场](https://code.claude.com/docs/en/plugin-marketplaces)生态。清单中声明的技能路径按声明的深度搜索，不受上述三层目录遍历限制。
+
+### 自定义发现路径
+
+如果技能放在别处，可以在仓库根目录的 `skills.sh.json` 中用 `paths` 字段列出这些目录：
+
+```json
+{
+  "$schema": "https://skills.sh/schemas/skills.sh.schema.json",
+  "paths": ["./tools/skills"]
+}
+```
+
+每个条目都是一个容器目录，其子目录按与 `skills/` 相同的方式最多搜索三层。条目必须以 `./` 开头并指向仓库的子目录；其他条目（包括仓库根目录本身）会被忽略。CLI 会把这些目录与上面的标准位置一起搜索。若两个技能同名，只保留最先找到的那个。
+
+如果标准位置中没有任何技能，则会执行递归搜索。

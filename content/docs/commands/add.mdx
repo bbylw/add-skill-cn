@@ -1,0 +1,155 @@
+---
+title: 安装技能
+description: skills add 的来源格式、私有仓库、全部选项与安装方式。
+---
+
+用 `npx skills <command>` 运行命令。查看全部选项请执行 `npx skills --help`。
+
+## `skills add`
+
+从仓库、URL 或本地目录安装技能：
+
+```bash
+npx skills add vercel-labs/agent-skills
+```
+
+### 来源格式
+
+```bash
+# GitHub 简写（owner/repo）
+npx skills add vercel-labs/agent-skills
+
+# 固定 release tag 或完整 commit，技能名仍用同样的 @ 形式
+npx skills add owner/repo@v1.2.3 --skill my-skill
+
+# 完整 GitHub URL
+npx skills add https://github.com/vercel-labs/agent-skills
+
+# 从已知技能包中选择一个技能
+npx skills add 'https://vercel.com#@deploy-to-vercel'
+
+# 仓库中某个技能的直接路径
+npx skills add https://github.com/vercel-labs/agent-skills/tree/main/skills/web-design-guidelines
+
+# GitLab URL
+npx skills add https://gitlab.com/org/repo
+
+# Azure Repos（Azure DevOps Services 或 Server）
+npx skills add https://dev.azure.com/org/project/_git/repo
+npx skills add https://dev.azure.com/org/project/_git/repo?path=/skills/web-design&version=GBmain
+
+# 任意 git URL
+npx skills add git@github.com:vercel-labs/agent-skills.git
+
+# 发布了 /.well-known/agent-skills/index.json 的网站（https:// 可省略）
+npx skills add example.com
+
+# 本地路径
+npx skills add ./my-local-skills
+```
+
+### 私有仓库
+
+公开仓库和私有仓库使用同一条命令。CLI 会复用该仓库 URL 已配置好的认证信息：
+
+```bash
+# GitHub 简写或 HTTPS（依次尝试 Git 凭据助手、GitHub CLI、SSH）
+npx skills add acme/private-skills
+
+# GitHub、GitLab 或其他 Git 主机的 SSH
+npx skills add git@github.com:acme/private-skills.git
+npx skills add ssh://git@git.example.com/acme/private-skills.git
+
+# 任意 Git 主机的 HTTPS（使用已配置的 Git 凭据助手）
+npx skills add https://git.example.com/acme/private-skills.git
+npx skills add https://dev.azure.com/org/project/_git/private-skills
+```
+
+对于 GitHub 的 HTTPS 与简写来源，`skills` 会先使用普通的 Git 凭据；若失败且 GitHub CLI 已登录，会尝试 `gh repo clone`，再回退到 SSH。它不会执行 `gh auth token`，也不会把 GitHub CLI 保存的凭据复制进 Node.js 进程。
+
+查询 GitHub 目录树时，`skills` 依次尝试匿名 API、显式提供的环境变量令牌、`gh api`。GitHub CLI 自行套用已保存的认证，只返回 API 响应；凭据既不会被打印，也不会被 `skills` 读取。若 API 仍不可用，更新检查会回退到带认证的 Git clone。
+
+可以显式设置 `GITHUB_TOKEN` 或 `GH_TOKEN` 用于 GitHub API 访问，包括私有仓库下载与更新检查。当你已经配置 Git、GitHub CLI 或 SSH 认证时，安装过程无需这两个变量。
+
+### 选项
+
+| 选项 | 说明 |
+| --- | --- |
+| `-g, --global` | 安装到用户目录而非项目目录 |
+| `-a, --agent <agents...>` | 指定目标智能体（如 `claude-code`、`codex`），见[支持的智能体](/docs/agents) |
+| `-s, --skill <skills...>` | 按名称或 glob 模式安装技能（`'*'` 表示全部） |
+| `-l, --list` | 只列出可用技能，不安装 |
+| `--copy` | 复制文件，而不是链接到智能体目录 |
+| `--rename <name>` | 把选中的单个技能以新名称安装（见[重命名技能](#重命名技能)） |
+| `-y, --yes` | 跳过所有确认提示 |
+| `--all` | 把所有技能安装到所有智能体，不提示 |
+| `-q, --quiet` | 隐藏信息性输出 |
+| `--bypass-audit` | 跳过 skills.sh 安全审计 |
+| `--gitignore` | 把项目级技能路径写入 `.gitignore`（已被忽略的目标目录会跳过） |
+| `--no-gitignore` | 不修改 `.gitignore`（覆盖配置中的 `gitignore: always`） |
+
+### 示例
+
+```bash
+# 列出仓库中的技能
+npx skills add vercel-labs/agent-skills --list
+
+# 安装指定技能
+npx skills add vercel-labs/agent-skills --skill frontend-design --skill skill-creator
+
+# 安装名称含空格的技能（需要加引号）
+npx skills add owner/repo --skill "Convex Best Practices"
+
+# 安装匹配的技能（加引号避免 shell 展开）
+npx skills add owner/repo --skill 'core-*'
+
+# 安装到指定智能体
+npx skills add vercel-labs/agent-skills -a claude-code -a opencode
+
+# 非交互安装（适合 CI/CD）
+npx skills add vercel-labs/agent-skills --skill frontend-design -g -a claude-code -y
+
+# 把仓库中所有技能安装到所有智能体
+npx skills add vercel-labs/agent-skills --all
+
+# 把所有技能安装到指定智能体
+npx skills add vercel-labs/agent-skills --skill '*' -a claude-code
+
+# 把指定技能安装到所有智能体
+npx skills add vercel-labs/agent-skills --agent '*' --skill frontend-design
+
+# 从直链 SKILL.md 或归档下载 URL 安装
+npx skills add https://example.com/download/my-skill
+```
+
+直链下载会在 well-known 发现之后尝试。链接可以指向单个合法的 `SKILL.md`，也可以是 `.zip`、`.tar`、`.tar.gz` 或 `.tgz` 归档，URL 不必带扩展名。默认下载上限 10 MiB、解压后 25 MiB、归档最多 1000 个文件；信任来源时可用 `SKILLS_DOWNLOAD_MAX_BYTES`、`SKILLS_EXTRACT_MAX_BYTES`、`SKILLS_EXTRACT_MAX_FILES` 调整。
+
+锁文件会把直链下载记录为 `sourceType: "download"`，附带 URL 与技能在下载内容中的路径，因此 `skills update`、`skills check` 和恢复都能重新拉取。Notion 安装也以同样方式记录：单页技能记录页面 URL，技能包记录为 `notion://packs/<id>`，因为 `ntn` 给出的下载链接会过期。带查询串或用户信息的 URL（例如签名链接）不会被记录，因为锁文件通常会被提交，而这些部分往往包含凭据；要更新这类技能，请用新的 URL 重新执行 `skills add`。
+
+### 重命名技能
+
+两个来源可能发布同名技能，安装第二个会覆盖第一个。用 `--rename` 可以把技能装成你选择的名字：
+
+```bash
+npx skills add vercel-labs/json-render --skill shadcn --rename json-render-shadcn
+```
+
+新名称会用于技能目录、锁文件键以及安装后 `SKILL.md` 的 `name` 字段，智能体会以新名称调用该技能。名称只能包含小写字母、数字、`.`、`_` 和 `-`。`--rename` 只能作用于一个技能：用 `--skill` 或 `<source>@<skill>` 选中它。
+
+锁条目会在 `skillName` 中记录原始名称。`skills update`、`skills check`、`skills install` 和 `skills sync` 用它回到来源中查找技能，并保留新名称；`skills list` 会在来源旁显示原始名称。要恢复原名，移除该技能后不加 `--rename` 重新安装。
+
+### 安装范围
+
+| 范围 | 参数 | 位置 | 适用场景 |
+| --- | --- | --- | --- |
+| **项目** | （默认） | `./<agent>/skills/` | 随项目提交，与团队共享 |
+| **全局** | `-g` | `~/<agent>/skills/` | 所有项目可用 |
+
+### 安装方式
+
+交互安装时可以选择：
+
+| 方式 | 说明 |
+| --- | --- |
+| **符号链接**（推荐） | 从各智能体目录链接到一份标准副本，单一数据源，更新方便 |
+| **复制** | 为每个智能体创建独立副本，适用于不支持符号链接的环境 |

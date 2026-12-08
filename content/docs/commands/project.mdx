@@ -1,0 +1,168 @@
+---
+title: 项目工作流
+description: 用 skills sync、skills install 和 skills-lock.json 让技能随项目走。
+---
+
+## `skills sync` [#skills-sync]
+
+从 npm 包和 `package.json` 声明中同步技能。1.9 之前该命令为 `skills experimental_sync`，目前仍作为别名可用。
+
+安装一个附带技能的包，然后同步到项目：
+
+```bash
+npm install -D skills agent-browser
+npx skills sync -y
+```
+
+同步会读取项目 `package.json` 中已安装的依赖，包括 `dependencies`、`devDependencies`、`optionalDependencies` 和 `peerDependencies`。它会发现包的根 `SKILL.md`、`skills/<name>/SKILL.md` 或 `dist/skills/<name>/SKILL.md`，并把每个技能链接到 `.agents/skills/` 与所选智能体目录。链接后的技能随已安装的包一起更新；使用 `--copy` 改为复制文件，此时包更新后需要再同步一次。
+
+`.agents/skills/` 是共享位置。选择 Claude Code 还会在 `.claude/skills/` 下创建指向共享技能的链接：
+
+```bash
+npx skills sync -a claude-code -y
+```
+
+不在智能体中运行时，同步会检测已安装的智能体；在编码智能体内运行时，默认以该智能体为目标，除非用 `-a` 另选。
+
+已下载的远程技能会被复用来补齐缺失的智能体链接，不会重新拉取来源。包内技能每次运行都会重新链接。
+
+要在依赖安装后自动同步，可以添加 `prepare` 脚本：
+
+```json
+{
+  "scripts": {
+    "prepare": "skills sync -y"
+  }
+}
+```
+
+项目及其依赖也可以在 `package.json` 中声明 `skills` 数组：
+
+```json
+{
+  "skills": ["npm:agent-browser", "vercel-labs/agent-skills@web-design-guidelines"]
+}
+```
+
+`npm:` 条目引用已安装包中的技能，其他条目引用 Git 来源并会被拉取进项目。需要可复现的远程内容时请固定 Git ref。包可以发布这个数组，作为可分享的技能包。
+
+同步会把技能记录在 `skills-lock.json` 中，移除不再提供的技能，并保留通过 `skills add` 单独安装的技能。
+
+两个技能同名时，同步按以下顺序处理：
+
+1. 通过 `skills add` 安装的技能永远不会被遮蔽，同步未创建的目录或链接永远不会被替换。
+2. 直接依赖提供的技能优先于传递依赖，包内技能优先于 Git 来源请求的技能。
+3. 同一层级两个包提供同名技能时，两者都不安装；用 `--exclude <package>#<skill>` 选择一个。
+
+| 选项 | 说明 |
+| --- | --- |
+| `-a, --agent <agents...>` | 选择智能体目录 |
+| `-y, --yes` | 跳过确认提示 |
+| `--dry-run` | 只展示计划，不安装或移除技能 |
+| `--copy` | 复制包内技能，而非链接 |
+| `--no-cleanup` | 保留不再提供的技能 |
+| `--no-remote` | 跳过安装与移除远程技能 |
+| `--include <patterns...>` | 按包或 `package#skill` 模式包含技能 |
+| `--exclude <patterns...>` | 按包或 `package#skill` 模式排除技能 |
+| `-r, --recursive` | 同时读取 workspace 包的依赖 |
+| `--frozen-lockfile` | 不修改 `skills-lock.json`，不一致则失败（CI 中的默认行为） |
+| `--no-frozen-lockfile` | 允许在 CI 中修改 `skills-lock.json` |
+| `--gitignore [mode]` | 管理同步技能的 `.gitignore`：`auto`、`always`、`never`（默认 `auto`） |
+| `--no-gitignore` | 不修改 `.gitignore` |
+
+include/exclude 过滤同时作用于包内技能与远程技能。对远程技能而言，包模式匹配声明该条目的包（项目自身字段用 `.` 表示）。Eve 始终接收副本，因为它会重写技能 frontmatter。
+
+默认的 `--gitignore auto` 在 Git 仓库内或 `.gitignore` 已存在时，会维护一个 `# skills:start` / `# skills:end` 区块，写入 vendored 技能路径。若目标目录（如 `.agents/skills/` 或 `.claude/skills/`）已被现有规则忽略，则跳过追加。同步技能被清理时会移除过期条目，而其他智能体的既有条目会为活跃技能保留，避免使用不同智能体的队友互相冲突。传入 `--gitignore`（或 `--gitignore always`）可在 Git 仓库之外也管理 `.gitignore`；`--no-gitignore`（`--gitignore never`）则完全不改动它。也可以在 `skills.config.yaml` 中用 `gitignore: auto | always | false` 配置默认值（`always` 同时为项目级 `skills add` 启用自动更新）。在 `--frozen-lockfile` 下，`auto` 模式不会改动 `.gitignore`。
+
+使用 `--frozen-lockfile` 时，同步只安装 `skills-lock.json` 已记录的内容。出现以下情况会以退出码 1 结束且不改变任何内容：包内技能不在锁中、内容或包版本不一致、锁定的技能不再被任何依赖提供、远程 `skills` 条目解析出不同内容。当存在 `CI`、`GITHUB_ACTIONS` 等 CI 环境变量时这是默认行为；传入 `--no-frozen-lockfile` 可在 CI 中更新锁。
+
+远程技能会按其锁条目记录的 `commit` 拉取，因此源仓库变化后冻结同步仍能通过。没有 `commit` 的条目（例如来自版本 1 的锁）会按 ref 上的最新 commit 拉取。要补上 `commit`，先用 1.9.0 或更新的版本运行一次 `skills update -p`；更早的版本只更新哈希，不会写入 `commit`。请检查锁文件 diff：每个远程条目都应有 `commit`，若来源在此期间有变化，`computedHash` 也可能改变。然后在干净检出中用包含冻结同步修复的版本做一次冻结同步验证。
+
+不带 `--frozen-lockfile` 的同步不会为已安装的技能补 `commit`，因为它会保留已安装的远程技能不变。
+
+## `skills install` [#skills-install]
+
+按项目锁文件恢复技能：
+
+```bash
+npx skills install
+```
+
+`skills i` 是别名。带来源参数时，`skills install` 的行为与 `skills add` 相同。1.9 之前该命令为 `skills experimental_install`，目前仍作为别名可用。
+
+它会把 `skills-lock.json` 中支持的来源恢复到 `.agents/skills/`，并链接到智能体目录。已在 `.agents/skills/` 且文件与锁内容哈希一致的技能会原样保留，只补上缺失的智能体链接；文件不一致的技能会从来源重新恢复。传入 `--force` 可重新安装全部技能。
+
+来自 npm 包的条目会用磁盘上已有的依赖同步，因此请先安装 npm 依赖。该命令不会安装 npm 包。
+
+恢复过程从不询问。它按 `--agent` 指定的智能体建立链接；未指定时使用上次 `skills add` 选择的智能体；再没有则使用本机检测到的智能体。三者都不存在时，只会填充 `.agents/skills/`。记录为 `installMode: "copy"` 的技能会被复制到各智能体目录而不是链接。
+
+| 选项 | 说明 |
+| --- | --- |
+| `-a, --agent <agents...>` | 链接到这些智能体（`'*'` 表示全部） |
+| `--dry-run` | 展示将要恢复的内容，不实际安装 |
+| `--frozen-lockfile` | 不修改 `skills-lock.json`，不一致则失败（CI 中的默认行为） |
+| `--no-frozen-lockfile` | 允许在 CI 中修改 `skills-lock.json` |
+| `--force` | 重新安装已存在于 `.agents/skills/` 的技能 |
+
+使用 `--frozen-lockfile` 时，每个恢复的技能都必须匹配 `skills-lock.json` 中记录的内容哈希，因已安装而跳过的技能也必须匹配；没有哈希的条目视为错误。版本 1 的锁在技能未安装或其文件与版本 1 哈希不匹配时会产生一个哈希。来源下任何一个技能内容不一致，该来源会被整体跳过，锁保持不变，命令以退出码 1 结束。锁缺失或为空同样是错误。这是 CI 中的默认行为；传入 `--no-frozen-lockfile` 可在 CI 中刷新锁。
+
+## 锁文件内容哈希
+
+`skills-lock.json`（版本 2）为每个项目技能记录 `computedHash`。该哈希覆盖 CLI 安装到 `.agents/skills/<name>` 的文件，因此 `list`、`check` 和 `install --frozen-lockfile` 都能拿它与磁盘内容比对。自行检查技能的工具可以计算同样的值：
+
+1. 收集技能目录中的每个文件。忽略 `metadata.json` 文件以及 `.git`、`__pycache__`、`__pypackages__` 目录，因为安装器不会复制它们。符号链接按其指向的文件或目录计算。忽略损坏的、成环的、指向 `.git` 目录内部或指向限制范围之外的符号链接。对于来自 Git 来源（`github`、`gitlab` 或 `git`）的技能，限制范围是仓库根目录；对于本地路径来源，限制范围是技能目录。
+2. 为每个文件取相对于技能目录的路径，使用 `/` 作为分隔符。
+3. 对文本文件（不含 NUL 字节的文件），把每个 CRLF 替换为 LF；不要修改二进制文件。
+4. 按路径的 UTF-8 字节排序，不要使用依赖区域设置的排序。
+5. 按该顺序，对每个文件依次把 `path`、一个 NUL 字节、以十进制 ASCII 表示的内容字节长度、一个 NUL 字节以及内容送入同一个 SHA-256。
+6. 哈希为小写十六进制摘要。
+
+测试向量：
+
+| 文件 | `computedHash` |
+| --- | --- |
+| 无 | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
+| `SKILL.md` = `# hi\n` | `93c36952d8843b33e68ae970ebabcc03e1687c9bb0dd1ecaf357060318952f55` |
+| `SKILL.md` = `a\n`，`docs/b.md` = `b\n` | `b22c4d22aa319d2924312fa18fcbfedc88fa89c74dbd8f298c683e1caf7b7f24` |
+
+最后一个向量等价于 `printf 'SKILL.md\0002\000a\ndocs/b.md\0002\000b\n' | sha256sum` 的结果。
+
+对于 Git 来源，条目还会记录技能来自的 `commit`。`skills install`（无论是否带 `--frozen-lockfile`）与 `skills sync --frozen-lockfile` 会拉取该 commit，而不是 ref 上的最新 commit，因此源仓库变化后恢复仍与 `computedHash` 一致。`skills update` 会把 `commit` 前移，并为缺少 `commit` 的旧条目补上。服务端必须允许按 SHA 拉取 commit，GitHub 与 GitLab 都支持。
+
+用 `--rename` 安装的技能按其安装后的内容计算哈希：其 `SKILL.md` 的 frontmatter 使用新 `name`，因此哈希与上游目录的哈希不同。
+
+版本 1 的锁在读取时会被升级，无需网络访问。文件仍匹配版本 1 哈希的已安装技能会根据这些文件计算新哈希；其他条目会得到空哈希，因为没有可信内容可比对。`skills install` 会重新拉取这些技能并记录新哈希，在那之前 `--frozen-lockfile` 会失败。
+
+## `skills config`
+
+查看、编辑和校验本地（`./skills.config.yaml`）与全局（`$XDG_CONFIG_HOME/skills/config.yaml`，回退到 `~/.config/skills/config.yaml`）的 YAML 配置。
+
+优先级为：`CLI 参数 > 环境变量 > 本地配置 > 全局配置 > 默认值`。
+
+写入/编辑类子命令默认作用于本地 `./skills.config.yaml`；传入 `-g` / `--global` 则作用于全局配置（与 `git config` 一致）。仅全局可用的键（`scope`、`telemetry`、`audit`）若出现在本地配置中会被忽略并给出警告。
+
+```bash
+# 显示合并后的有效配置及其来源（local / global / env / default）
+npx skills config
+npx skills config list [--local | --global] [--json]
+
+# 读取单个键（嵌套键使用点号）
+npx skills config get mode
+npx skills config get agents.default
+
+# 写入或删除键（保留 YAML 注释）
+npx skills config set mode copy
+npx skills config set -g scope global
+npx skills config set gitignore always
+npx skills config set -g audit.exclude acme-org/internal-skills
+npx skills config set agents.default claude-code codex
+npx skills config unset mode
+
+# 生成起始文件、用 $VISUAL/$EDITOR 打开、打印路径或严格校验
+npx skills config init [--local | -g]
+npx skills config edit [--local | -g]
+npx skills config path [--local | -g]
+npx skills config validate [--local | -g]
+```
+
+传入 `--no-config`（或设置 `SKILLS_NO_CONFIG=1`）可在单次运行中忽略配置文件；设置 `SKILLS_CONFIG=<path>` 可只加载指定的 YAML 配置文件。
