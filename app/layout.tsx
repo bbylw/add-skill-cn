@@ -18,7 +18,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
     default: 'Skills — 智能体技能生态的 CLI',
-    template: '%s | Skills 中文文档',
+    template: '%s | Skills',
   },
   description:
     'Skills 是开放智能体技能生态的命令行工具。一条命令即可为 Claude Code、Codex、Cursor、OpenCode 等 80 款编码智能体安装、更新和同步技能。',

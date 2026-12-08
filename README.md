@@ -4,9 +4,9 @@
 许可证: MIT
 ---
 
-# Skills 中文站
+# Skills 文档站
 
-[vercel-labs/skills](https://github.com/vercel-labs/skills) 的**非官方中文站点**：一个落地页 + 完整中文文档。
+[vercel-labs/skills](https://github.com/vercel-labs/skills) 的**非官方文档站点**：一个落地页 + 完整文档。
 
 `skills` 是开放智能体技能生态的 CLI，一条命令即可为 Claude Code、Codex、Cursor、OpenCode 等 80 款编码智能体安装、更新和同步技能。
 
@@ -45,7 +45,7 @@ app/
   (home)/          落地页
   docs/            文档页面
   api/search/      文档搜索接口
-content/docs/      中文文档（MDX）
+content/docs/      文档内容（MDX）
 lib/               source、布局与站点配置
 proxy.ts           Markdown 内容协商（/docs/x.md）
 ```
@@ -54,7 +54,7 @@ proxy.ts           Markdown 内容协商（/docs/x.md）
 
 ## 内容同步
 
-中文文档对应上游 `docs/` 目录，最近一次同步时间为 2026 年 12 月：
+文档对应上游 `docs/` 目录，最近一次同步时间为 2026 年 12 月：
 
 - `README.md` → 介绍、快速开始
 - `docs/commands.md` → 安装技能、使用与管理、项目工作流

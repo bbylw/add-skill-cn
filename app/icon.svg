@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Skills">
+  <defs>
+    <linearGradient id="spark" x1="14" y1="12" x2="50" y2="52" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7DF9FF"/>
+      <stop offset="0.45" stop-color="#00E5FF"/>
+      <stop offset="1" stop-color="#FFB000"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientTransform="translate(32 16) scale(34)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#00E5FF" stop-opacity="0.38"/>
+      <stop offset="1" stop-color="#00E5FF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.04"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="64" height="64" rx="15" fill="#08080A"/>
+  <rect width="64" height="64" rx="15" fill="url(#glow)"/>
+
+  <g fill="none" stroke="url(#spark)" stroke-width="5.5" stroke-linecap="round">
+    <path d="M32 12.5v39"/>
+    <path d="M12.5 32h39"/>
+    <path d="M18.2 18.2l27.6 27.6"/>
+    <path d="M45.8 18.2L18.2 45.8"/>
+  </g>
+
+  <circle cx="32" cy="32" r="4.4" fill="#08080A"/>
+  <circle cx="32" cy="32" r="1.9" fill="#FFB000"/>
+
+  <rect x="1.25" y="1.25" width="61.5" height="61.5" rx="13.75" fill="none" stroke="url(#edge)" stroke-width="1.5"/>
+</svg>

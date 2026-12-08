@@ -10,9 +10,6 @@ export function baseOptions(): BaseLayoutProps {
             S
           </span>
           {appName}
-          <span className="hidden rounded border border-fd-border px-1.5 py-0.5 text-[10px] font-medium tracking-wide text-fd-muted-foreground sm:inline">
-            中文
-          </span>
         </span>
       ),
     },

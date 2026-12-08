@@ -94,7 +94,7 @@ export default function HomePage() {
         <div className="mx-auto w-full max-w-5xl px-6 pt-20 pb-24 text-center sm:pt-28">
           <span className="inline-flex items-center gap-2 rounded-full border border-fd-border bg-fd-card/60 px-3 py-1 text-xs text-fd-muted-foreground backdrop-blur">
             <span className="size-1.5 rounded-full bg-brand-cyan" />
-            Vercel Labs 出品 · 非官方中文文档
+            Vercel Labs 出品 · 开放智能体技能生态
           </span>
 
           <h1 className="mt-6 text-balance text-4xl font-bold leading-tight tracking-tight sm:text-6xl">
@@ -282,7 +282,7 @@ export default function HomePage() {
       <footer className="border-t border-fd-border/60">
         <div className="mx-auto flex w-full max-w-5xl flex-col items-center justify-between gap-3 px-6 py-8 text-xs text-fd-muted-foreground sm:flex-row">
           <p>
-            中文文档基于{' '}
+            文档内容基于{' '}
             <a
               className="text-fd-foreground hover:underline"
               href="https://github.com/vercel-labs/skills"
