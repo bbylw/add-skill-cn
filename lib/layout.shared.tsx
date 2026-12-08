@@ -14,7 +14,9 @@ export function baseOptions(): BaseLayoutProps {
     },
     githubUrl: `https://github.com/${gitConfig.user}/${gitConfig.repo}`,
     links: [
-      { text: '首页', url: '/', active: 'url' },
+      { text: '功能', url: '/#features', active: 'none' },
+      { text: '命令', url: '/#commands', active: 'none' },
+      { text: '智能体', url: '/#agents', active: 'none' },
       { text: '文档', url: '/docs', active: 'nested-url' },
     ],
   };

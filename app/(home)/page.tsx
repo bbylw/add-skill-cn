@@ -155,7 +155,7 @@ export default function HomePage() {
       </section>
 
       {/* Features */}
-      <section className="mx-auto w-full max-w-5xl px-6 py-20">
+      <section id="features" className="mx-auto w-full max-w-5xl scroll-mt-24 px-6 py-20">
         <h2 className="text-center text-3xl font-bold tracking-tight sm:text-4xl">
           一个生态，一条命令
         </h2>
@@ -183,7 +183,10 @@ export default function HomePage() {
       </section>
 
       {/* Commands */}
-      <section className="border-y border-fd-border/60 bg-fd-card/30">
+      <section
+        id="commands"
+        className="scroll-mt-24 border-y border-fd-border/60 bg-fd-card/30"
+      >
         <div className="mx-auto grid w-full max-w-5xl gap-10 px-6 py-20 lg:grid-cols-[0.9fr_1.1fr] lg:items-start">
           <div>
             <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">日常只用这几条</h2>
@@ -224,7 +227,7 @@ export default function HomePage() {
       </section>
 
       {/* Agents */}
-      <section className="mx-auto w-full max-w-5xl px-6 py-20 text-center">
+      <section id="agents" className="mx-auto w-full max-w-5xl scroll-mt-24 px-6 py-20 text-center">
         <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">不止这 20 款</h2>
         <p className="mx-auto mt-3 max-w-2xl text-fd-muted-foreground">
           技能遵循共享的 Agent Skills 规范，同一份技能可以在不同智能体之间复用。
