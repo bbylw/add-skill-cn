@@ -1,4 +1,5 @@
 import type { BaseLayoutProps } from 'fumadocs-ui/layouts/shared';
+import { LogoMark } from '@/components/logo';
 import { appName, gitConfig, upstream } from './shared';
 
 export function baseOptions(): BaseLayoutProps {
@@ -6,9 +7,7 @@ export function baseOptions(): BaseLayoutProps {
     nav: {
       title: (
         <span className="flex items-center gap-2 font-semibold">
-          <span className="grid size-6 place-items-center rounded-md bg-brand-cyan/15 text-[11px] font-bold text-brand-cyan ring-1 ring-brand-cyan/30">
-            S
-          </span>
+          <LogoMark className="size-6 shrink-0" />
           {appName}
         </span>
       ),
