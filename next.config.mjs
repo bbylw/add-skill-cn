@@ -5,17 +5,12 @@ const withMDX = createMDX();
 /** @type {import('next').NextConfig} */
 const config = {
   reactStrictMode: true,
-  async rewrites() {
-    return [
-      {
-        source: '/docs/:path*.md',
-        destination: '/llms.mdx/docs/:path*.md',
-      },
-      {
-        source: '/docs/:path*.txt',
-        destination: '/llms.mdx/docs/:path*.txt',
-      },
-    ];
+  // GitHub Pages serves static files only
+  output: 'export',
+  // emit /docs/agents/index.html so extensionless URLs resolve on Pages
+  trailingSlash: true,
+  images: {
+    unoptimized: true,
   },
 };
 
